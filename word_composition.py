@@ -1,3 +1,4 @@
+import sys
 import time
 import os
 
@@ -51,28 +52,60 @@ def process_files(files, output_file=None):
             lines.append("")
     if output_file:
         with open(output_file, "w", encoding="utf-8") as out:
-            out.write("\n".join(lines)) #Creates and save result in Output.txt
-        print("Results saved to Output.txt")
+            out.write("\n".join(lines)) #Creates and saves results in the output file
+        print(f"Results saved to {output_file}")
     else:
         print("\n" + "\n".join(lines)) #Output for 3rd option to print in terminal
 
-def main():
+def _read_int(prompt, args):
+    #Takes the next CLI argument if present, otherwise asks the user
+    if args:
+        value = args.pop(0)
+    else:
+        value = input(prompt)
+    value = value.strip()
+    try:
+        return int(value)
+    except ValueError:
+        print(f"'{value}' is not a valid number. Please enter a whole number.")
+        return None
+
+def _single_file_name(num):
+    #Builds candidate file names for a given file number (e.g. 2 -> Input_2.txt or Input_02.txt)
+    candidates = [f"Input_{num}.txt", f"Input_{int(num):02d}.txt"]
+    for name in candidates:
+        if os.path.exists(name):
+            return name
+    return None
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv) #Extra CLI arguments after the choice
     print("\nChoose an option:")
     print("1. Analyse range of files")
     print("2. Analyse all Input files")
     print("3. Analyse a single file")
-    choice = input("\nEnter one of the above choice: ").strip()
+    if args:
+        choice = args.pop(0).strip() #Choice can also come from the CLI, e.g. python word_composition.py 3
+    else:
+        choice = input("\nEnter one of the above choice: ").strip()
     if choice == "1":
-        start_int = int(input("Start file number: ").strip())
-        end_int = int(input("End file number: ").strip())
+        start_int = _read_int("Start file number: ", args)
+        if start_int is None: #Non-numeric input, message already shown
+            return
+        end_int = _read_int("End file number: ", args)
+        if end_int is None: #Non-numeric input, message already shown
+            return
+        if start_int > end_int:
+            print("Start file number must not be greater than end file number.")
+            return
         all_files = sorted([
             f for f in os.listdir(".")
             if f.startswith("Input_") and f.endswith(".txt")])
         files_in_range = []
         for f in all_files:
-            num_part = f[6:-4].lstrip("0") or "0"   
+            num_part = f[6:-4].lstrip("0") or "0"
             if num_part.isdigit() and start_int <= int(num_part) <= end_int:
-                files_in_range.append(f)   
+                files_in_range.append(f)
         if not files_in_range:
             print("No Input file found.")
             return
@@ -86,12 +119,18 @@ def main():
             return
         process_files(files, output_file="Output.txt")
     elif choice == "3":
-        num = input("Enter file number: ").strip()
-        filename = f"Input_{num.zfill(2)}.txt"  
-        if not os.path.exists(filename):
-            print(f"File '{filename}' not found.")
+        if args:
+            num = args.pop(0).strip()
+        else:
+            num = input("Enter file number: ").strip()
+        if not num.isdigit():
+            print(f"'{num}' is not a valid file number. Please enter a whole number.")
             return
-        process_files([filename])   
+        filename = _single_file_name(num)
+        if filename is None:
+            print(f"File 'Input_{num}.txt' not found.")
+            return
+        process_files([filename])
     else:
         print("Invalid choice. Please enter 1, 2 or 3.")
 
